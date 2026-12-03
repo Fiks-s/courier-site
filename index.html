@@ -157,16 +157,20 @@
             btn.textContent = 'Отправить заявку';
         });
 
-        // --- Вход в личный кабинет через Discord ---
-        document.getElementById('loginDiscord').addEventListener('click', async () => {
-            const { error } = await supabaseClient.auth.signInWithOAuth({
-                provider: 'discord',
-                options: {
-                    redirectTo: 'https://fiks-s.github.io/courier-site/dashboard.html'
-                }
-            });
-            if (error) alert('Ошибка входа: ' + error.message);
-        });
+       // --- Вход в личный кабинет по почте ---
+document.getElementById('loginDiscord').addEventListener('click', async () => {
+    const email = prompt('Введите вашу почту — пришлём ссылку для входа:');
+    if (!email) return;
+    const { error } = await supabaseClient.auth.signInWithOtp({
+        email: email.trim(),
+        options: {
+            emailRedirectTo: 'https://fiks-s.github.io/courier-site/dashboard.html'
+        }
+    });
+    if (error) alert('Ошибка входа: ' + error.message);
+    else alert('Письмо со ссылкой для входа отправлено на ' + email + '. Откройте письмо и нажмите кнопку входа.');
+});
+
     </script>
 </body>
 </html>
