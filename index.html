@@ -13,8 +13,9 @@
     <nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top">
         <div class="container">
             <a class="navbar-brand fw-bold" href="#">Моя Компания</a>
-            <div class="ms-auto">
+            <div class="ms-auto d-flex gap-2">
                 <a href="#order" class="btn btn-success">Заказать курьера</a>
+                <button class="btn btn-outline-light" id="loginDiscord">Войти в кабинет</button>
             </div>
         </div>
     </nav>
@@ -155,6 +156,18 @@
             btn.disabled = false;
             btn.textContent = 'Отправить заявку';
         });
+
+        // --- Вход в личный кабинет через Discord ---
+        document.getElementById('loginDiscord').addEventListener('click', async () => {
+            const { error } = await supabaseClient.auth.signInWithOAuth({
+                provider: 'discord',
+                options: {
+                    redirectTo: 'https://fiks-s.github.io/courier-site/dashboard.html'
+                }
+            });
+            if (error) alert('Ошибка входа: ' + error.message);
+        });
     </script>
 </body>
 </html>
+
