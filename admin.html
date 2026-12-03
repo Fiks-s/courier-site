@@ -70,40 +70,31 @@
         let activeClientId = null;
 
         // Админом считает тот, у кого в profiles стоит is_admin = true
-       async function checkAdmin() {
-    const box = document.createElement('div');
-    box.style.cssText = 'position:fixed;top:0;left:0;right:0;background:#fff3cd;border-bottom:2px solid #d97706;padding:12px;z-index:99999;font:14px monospace;white-space:pre-wrap;';
-    document.body.appendChild(box);
-    const log = (t) => box.textContent += t + '\n';
+        async function checkAdmin() {
+            const { data: { user } } = await supabaseClient.auth.getUser();
+            if (!user) {
+                alert('Доступ запрещен. Войдите через Discord на главной странице.');
+                window.location.href = 'index.html';
+                return;
+            }
 
-    const { data: { user } } = await supabaseClient.auth.getUser();
-    log('Сессия: ' + (user ? user.email : 'НЕТ — вы не залогинены'));
+            const { data: profile, error } = await supabaseClient
+                .from('profiles')
+                .select('is_admin, email')
+                .eq('id', user.id)
+                .single();
 
-    if (!user) {
-        log('→ Откройте index.html, войдите, затем вернитесь в admin.html.');
-        return;
-    }
+            if (error || !profile || !profile.is_admin) {
+                alert('Доступ запрещен. Вы не администратор: ' + user.email + '. Выполните в Supabase: update public.profiles set is_admin = true where email = \'' + user.email + '\';');
+                window.location.href = 'index.html';
+                return;
+            }
 
-    const { data: profile, error } = await supabaseClient
-        .from('profiles')
-        .select('email, is_admin')
-        .eq('id', user.id)
-        .single();
-
-    log('Профиль: ' + JSON.stringify(profile));
-    log('Ошибка запроса: ' + (error ? error.message : 'нет'));
-
-    if (profile && profile.is_admin) {
-        box.remove();
-        currentUser = user;
-        document.getElementById('adminEmail').textContent = user.email;
-        loadClients();
-        loadAllCourierOrders();
-    } else {
-        log('→ is_admin = false: вы вошли не под админским аккаунтом.');
-    }
-}
-
+            currentUser = user;
+            document.getElementById('adminEmail').textContent = user.email;
+            loadClients();
+            loadAllCourierOrders();
+        }
 
         document.getElementById('logoutBtn').addEventListener('click', async () => {
             await supabaseClient.auth.signOut();
