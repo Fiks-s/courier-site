@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Личный кабинет клиента</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-dark bg-dark px-4">
+        <span class="navbar-brand">Личный кабинет</span>
+        <div>
+            <span class="text-white me-3" id="userEmail">Загрузка...</span>
+            <button class="btn btn-outline-light btn-sm" id="logoutBtn">Выйти</button>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <!-- Файлы -->
+        <div class="card mb-4 shadow-sm">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Мои файлы</h5>
+                <div>
+                    <button class="btn btn-primary btn-sm" id="uploadBtn">Загрузить файл</button>
+                    <input type="file" id="fileInput" style="display: none;" accept=".pdf,.doc,.docx,.xls,.xlsx">
+                </div>
+            </div>
+            <div class="card-body">
+                <ul class="list-group" id="filesList">
+                    <li class="list-group-item text-muted">Файлы загружаются...</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Заказ курьера -->
+        <div class="card mb-4 shadow-sm">
+            <div class="card-header bg-white">
+                <h5 class="mb-0">Заказать курьера</h5>
+            </div>
+            <div class="card-body">
+                <form id="courierForm">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Адрес</label>
+                            <input type="text" id="courierAddress" class="form-control" placeholder="Улица, дом, квартира" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Телефон</label>
+                            <input type="tel" id="courierPhone" class="form-control" placeholder="+7 (999) 123-45-67" required>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Комментарий (что нужно забрать/привезти)</label>
+                        <textarea id="courierComment" class="form-control" rows="2" placeholder="Например: забрать документы из офиса"></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-warning" id="courierBtn">Вызвать курьера</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Чат с администратором -->
+        <div class="card mb-4 shadow-sm">
+            <div class="card-header bg-white">
+                <h5 class="mb-0">Сообщения (Чат с администратором)</h5>
+            </div>
+            <div class="card-body p-0 d-flex" style="height: 400px;">
+                <div class="d-flex flex-column flex-grow-1">
+                    <div id="chatBox" class="p-3 flex-grow-1" style="overflow-y: auto; background: #ffffff;">
+                        <p class="text-muted text-center mt-5">Загрузка истории чата...</p>
+                    </div>
+                    <div class="p-3 border-top bg-white">
+                        <div class="input-group">
+                            <input type="text" id="chatInput" class="form-control" placeholder="Написать сообщение...">
+                            <button class="btn btn-success" id="sendBtn">Отправить</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        const SUPABASE_URL = 'https://lbcbjifotxauippyykwi.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_Zv6VDvzChEkBkOGk9iCmMw_Fze0jL0p'; 
+        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        
+        let currentUser = null;       
+        // ВАШ ID АДМИНИСТРАТОРА (это UUID из таблицы profiles для client1@test.ru)
+        const ADMIN_ID = '05b67f07-8c84-4aea-93c3-dee988113149'; 
+
+        async function checkUser() {
+            const { data: { user } } = await supabaseClient.auth.getUser();
+            if (!user) {
+                window.location.href = 'index.html';
+                return;
+            }
+            currentUser = user;
+            document.getElementById('userEmail').textContent = user.email;
+        }
+
+        document.getElementById('logoutBtn').addEventListener('click', async () => {
+            await supabaseClient.auth.signOut();
+            window.location.href = 'index.html';
+        });
+
+        // --- ФАЙЛЫ ---
+        const filesList = document.getElementById('filesList');
+
+        async function loadFiles() {
+            if (!currentUser) await checkUser();
+            if (!currentUser) return;
+
+            const { data: files, error } = await supabaseClient
+                .from('files')
+                .select('*')
+                .eq('user_id', currentUser.id)
+                .order('id', { ascending: false });
+
+            if (error) return console.error(error);
+            if (files.length === 0) {
+                filesList.innerHTML = '<li class="list-group-item text-muted">У вас пока нет файлов.</li>';
+                return;
+            }
+
+            filesList.innerHTML = '';
+            files.forEach(file => {
+                const li = document.createElement('li');
+                li.className = 'list-group-item d-flex justify-content-between align-items-center';
+                li.innerHTML = `
+                    <div>
+                        <strong>${file.file_name}</strong> 
+                        <span class="badge bg-secondary ms-2">${file.file_type}</span>
+                    </div>
+                    <button class="btn btn-sm btn-outline-primary download-btn" 
+                            data-path="${file.storage_path}" 
+                            data-name="${file.file_name}">
+                        Скачать
+                    </button>
+                `;
+                filesList.appendChild(li);
+            });
+        }
+
+        filesList.addEventListener('click', async (e) => {
+            if (e.target.classList.contains('download-btn')) {
+                const path = e.target.getAttribute('data-path');
+                const fileName = e.target.getAttribute('data-name');
+                if (!path) return alert('Путь не указан.');
+                const btn = e.target;
+                const originalText = btn.textContent;
+                btn.textContent = '...';
+                btn.disabled = true;
+
+                const { data, error } = await supabaseClient.storage.from('client-files').download(path);
+                if (error) alert('Ошибка: ' + error.message);
+                else {
+                    const url = URL.createObjectURL(data);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = fileName || 'file';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                }
+                btn.textContent = originalText;
+                btn.disabled = false;
+            }
+        });
+
+        // Загрузка файлов
+        const uploadBtn = document.getElementById('uploadBtn');
+        const fileInput = document.getElementById('fileInput');
+        uploadBtn.addEventListener('click', () => fileInput.click());
+
+        fileInput.addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            uploadBtn.textContent = 'Загрузка...';
+            uploadBtn.disabled = true;
+            if (!currentUser) await checkUser();
+
+            const fileExt = file.name.split('.').pop();
+            const safeName = file.name.replace(/\s+/g, '_').replace(/[^a-zA-Z0-9._-]/g, ''); 
+            const fileName = `${Date.now()}_${safeName}`;
+            const filePath = `${currentUser.id}/${fileName}`;
+
+            const { error: uploadError } = await supabaseClient.storage.from('client-files').upload(filePath, file);
+            if (uploadError) alert('Ошибка Storage: ' + uploadError.message);
+            else {
+                const { error: dbError } = await supabaseClient
+                    .from('files')
+                    .insert([{ user_id: currentUser.id, file_name: file.name, file_type: fileExt, storage_path: filePath }]);
+                if (dbError) alert('Ошибка БД: ' + dbError.message);
+                else { alert('Файл загружен!'); loadFiles(); }
+            }
+            uploadBtn.textContent = 'Загрузить файл';
+            uploadBtn.disabled = false;
+            fileInput.value = '';
+        });
+
+        // --- ЧАТ С АДМИНОМ ---
+        const chatBox = document.getElementById('chatBox');
+        const chatInput = document.getElementById('chatInput');
+        const sendBtn = document.getElementById('sendBtn');
+
+        async function loadMessages() {
+            if (!currentUser) return;
+            const { data: messages, error } = await supabaseClient
+                .from('messages')
+                .select('*')
+                .eq('subject', 'message')
+                .or(`and(user_id.eq.${currentUser.id},to_user_id.eq.${ADMIN_ID}),and(user_id.eq.${ADMIN_ID},to_user_id.eq.${currentUser.id})`)
+                .order('created_at', { ascending: true });
+
+            if (error) return console.error(error);
+            if (messages.length === 0) {
+                chatBox.innerHTML = '<p class="text-muted text-center mt-5">Нет сообщений. Напишите первое!</p>';
+                return;
+            }
+
+            chatBox.innerHTML = '';
+            messages.forEach(msg => {
+                const isMine = msg.user_id === currentUser.id;
+                const div = document.createElement('div');
+                div.className = `d-flex mb-2 ${isMine ? 'justify-content-end' : 'justify-content-start'}`;
+                div.innerHTML = `<div class="p-2 rounded ${isMine ? 'bg-success text-white' : 'bg-light border'}" style="max-width: 75%;">${msg.body}</div>`;
+                chatBox.appendChild(div);
+            });
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        sendBtn.addEventListener('click', async () => {
+            const text = chatInput.value.trim();
+            if (!text) return;
+            const { error } = await supabaseClient
+                .from('messages')
+                .insert([{ body: text, user_id: currentUser.id, to_user_id: ADMIN_ID, subject: 'message' }]);
+            if (error) alert('Ошибка: ' + error.message);
+            else { chatInput.value = ''; loadMessages(); }
+        });
+
+        supabaseClient.channel('public:messages').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
+            const newMsg = payload.new;
+            if ((newMsg.user_id === currentUser.id && newMsg.to_user_id === ADMIN_ID) || (newMsg.user_id === ADMIN_ID && newMsg.to_user_id === currentUser.id)) {
+                loadMessages();
+            }
+        }).subscribe();
+
+        // --- ЗАКАЗ КУРЬЕРА ---
+        const courierForm = document.getElementById('courierForm');
+        courierForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const address = document.getElementById('courierAddress').value;
+            const phone = document.getElementById('courierPhone').value;
+            const comment = document.getElementById('courierComment').value;
+            const btn = document.getElementById('courierBtn');
+            btn.textContent = 'Отправка...';
+            btn.disabled = true;
+            if (!currentUser) await checkUser();
+            const orderText = `Адрес: ${address}. Телефон: ${phone}. Комментарий: ${comment}`;
+
+            const { error } = await supabaseClient
+                .from('messages')
+                .insert([{ body: orderText, user_id: currentUser.id, to_user_id: ADMIN_ID, subject: 'courier' }]);
+
+            if (error) alert('Ошибка: ' + error.message);
+            else { alert('Заявка создана! Админ свяжется с вами.'); courierForm.reset(); }
+            btn.textContent = 'Вызвать курьера';
+            btn.disabled = false;
+        });
+
+        async function init() {
+            await checkUser();
+            loadFiles();
+            loadMessages();
+        }
+        init();
+    </script>
+</body>
+</html>

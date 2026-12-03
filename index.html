@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Быстрая доставка документов — курьер в течение часа</title>
+    <meta name="description" content="Курьерская доставка документов в Новосибирске. Оставьте заявку — курьер приедет в течение часа.">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body>
+
+    <!-- Шапка -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="#">Моя Компания</a>
+            <div class="ms-auto">
+                <a href="#order" class="btn btn-success">Заказать курьера</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Первый экран -->
+    <header class="bg-dark text-white py-5">
+        <div class="container py-4">
+            <div class="row align-items-center">
+                <div class="col-lg-7">
+                    <h1 class="display-5 fw-bold">Быстрая доставка документов</h1>
+                    <p class="lead mt-3">Оставьте заявку прямо сейчас — и наш курьер приедет в течение часа. Без регистрации и лишних звонков.</p>
+                    <a href="#order" class="btn btn-success btn-lg mt-2">Оставить заявку</a>
+                </div>
+                <div class="col-lg-5 d-none d-lg-block text-center">
+                    <div style="font-size: 9rem;">📦</div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Преимущества -->
+    <section class="py-5 bg-light">
+        <div class="container">
+            <div class="row g-4 text-center">
+                <div class="col-md-4">
+                    <div class="p-4 bg-white rounded shadow-sm h-100">
+                        <div style="font-size: 2.5rem;">⏱️</div>
+                        <h5 class="mt-3">Час на выезд</h5>
+                        <p class="text-muted mb-0">Курьер прибывает по адресу в течение 60 минут после заявки.</p>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="p-4 bg-white rounded shadow-sm h-100">
+                        <div style="font-size: 2.5rem;">🔒</div>
+                        <h5 class="mt-3">Документы под контролем</h5>
+                        <p class="text-muted mb-0">Статус каждой доставки виден в личном кабинете клиента.</p>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="p-4 bg-white rounded shadow-sm h-100">
+                        <div style="font-size: 2.5rem;">💬</div>
+                        <h5 class="mt-3">Прямой чат</h5>
+                        <p class="text-muted mb-0">Связь с администратором без звонков — прямо в кабинете.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Форма заявки -->
+    <section id="order" class="py-5">
+        <div class="container">
+            <div class="row justify-content-center">
+                <div class="col-lg-7">
+                    <h2 class="text-center mb-2">Заказать курьера</h2>
+                    <p class="text-center text-muted mb-4">Без регистрации. Заполните форму — мы перезвоним для подтверждения.</p>
+
+                    <form id="leadForm" class="card p-4 shadow-sm">
+                        <div class="mb-3">
+                            <label for="name" class="form-label">Ваше имя</label>
+                            <input type="text" id="name" class="form-control" maxlength="100" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="phone" class="form-label">Телефон</label>
+                            <input type="tel" id="phone" class="form-control" maxlength="30" required placeholder="+7 (___) ___-__-__">
+                        </div>
+                        <div class="mb-3">
+                            <label for="address" class="form-label">Адрес (откуда забрать / куда привезти)</label>
+                            <input type="text" id="address" class="form-control" maxlength="200" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="comment" class="form-label">Комментарий</label>
+                            <textarea id="comment" class="form-control" rows="3" maxlength="1000"></textarea>
+                        </div>
+
+                        <!-- Ловушка для ботов: невидимое поле, человек его не заполнит -->
+                        <input type="text" id="company" name="company" class="d-none" tabindex="-1" autocomplete="off">
+
+                        <button type="submit" id="submitBtn" class="btn btn-success btn-lg w-100">Отправить заявку</button>
+                        <div id="message" class="mt-3 text-center"></div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Контакты -->
+    <footer class="bg-dark text-white py-4">
+        <div class="container text-center">
+            <h5>Моя Компания</h5>
+            <p class="mb-1">📍 Новосибирск &nbsp; 📞 <a href="tel:+70000000000" class="text-white">+7 (000) 000-00-00</a></p>
+            <p class="text-muted small mb-0">© 2026 Моя Компания. Доставка документов.</p>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        const SUPABASE_URL = 'https://lbcbjifotxauippyykwi.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_Zv6VDvzChEkBkOGk9iCmMw_Fze0jL0p';
+
+        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        document.getElementById('leadForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('submitBtn');
+            const msg = document.getElementById('message');
+
+            // Отсекаем ботов: honeypot заполнен — молча «успешно» выходим
+            if (document.getElementById('company').value) {
+                msg.className = 'mt-3 text-center text-success';
+                msg.textContent = 'Заявка отправлена!';
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = 'Отправляем...';
+            msg.className = 'mt-3 text-center text-dark';
+            msg.textContent = '';
+
+            const { error } = await supabaseClient.from('feedback').insert({
+                name:    document.getElementById('name').value.trim(),
+                phone:   document.getElementById('phone').value.trim(),
+                message: ('Адрес: ' + document.getElementById('address').value.trim() +
+                         (document.getElementById('comment').value.trim()
+                             ? '\nКомментарий: ' + document.getElementById('comment').value.trim()
+                             : '')).slice(0, 2000),
+            });
+
+            if (error) {
+                msg.className = 'mt-3 text-center text-danger';
+                msg.textContent = 'Не удалось отправить заявку. Попробуйте ещё раз или позвоните нам.';
+            } else {
+                msg.className = 'mt-3 text-center text-success';
+                msg.innerHTML = '<div class="alert alert-success mb-0">Заявка отправлена! Мы свяжемся с вами в ближайшее время.</div>';
+                e.target.reset();
+            }
+
+            btn.disabled = false;
+            btn.textContent = 'Отправить заявку';
+        });
+    </script>
+</body>
+</html>

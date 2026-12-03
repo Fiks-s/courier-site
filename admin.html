@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Админ-панель</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-dark bg-danger px-4">
+        <span class="navbar-brand">Админ-панель</span>
+        <div>
+            <span class="text-white me-3" id="adminEmail">Загрузка...</span>
+            <button class="btn btn-outline-light btn-sm" id="logoutBtn">Выйти</button>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <div class="row">
+            <!-- Список клиентов -->
+            <div class="col-md-4">
+                <div class="card shadow-sm mb-3">
+                    <div class="card-header bg-white">
+                        <h5 class="mb-0">Клиенты</h5>
+                    </div>
+                    <ul class="list-group list-group-flush" id="clientsList">
+                        <li class="list-group-item text-muted">Загрузка...</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Заявки и чат -->
+            <div class="col-md-8">
+                <!-- Заявки курьера -->
+                <div class="card shadow-sm mb-3">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">Заявки на курьера (Все)</h5>
+                        <button class="btn btn-sm btn-outline-secondary" id="refreshOrders">Обновить</button>
+                    </div>
+                    <ul class="list-group list-group-flush" id="courierOrdersList" style="max-height: 200px; overflow-y: auto;">
+                        <li class="list-group-item text-muted">Заявок нет.</li>
+                    </ul>
+                </div>
+
+                <!-- Чат -->
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white">
+                        <h5 class="mb-0" id="chatTitle">Выберите клиента</h5>
+                    </div>
+                    <div class="card-body" style="height: 300px; overflow-y: auto; background: #f8f9fa;" id="chatBox">
+                        <p class="text-muted text-center">Выберите клиента слева, чтобы ответить.</p>
+                    </div>
+                    <div class="card-footer bg-white">
+                        <div class="input-group">
+                            <input type="text" id="chatInput" class="form-control" placeholder="Ответить клиенту..." disabled>
+                            <button class="btn btn-success" id="sendBtn" disabled>Отправить</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        const SUPABASE_URL = 'https://lbcbjifotxauippyykwi.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_Zv6VDvzChEkBkOGk9iCmMw_Fze0jL0p';
+        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        let currentUser = null;
+        let activeClientId = null;
+
+        // Админом считает тот, у кого в profiles стоит is_admin = true
+       async function checkAdmin() {
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;top:0;left:0;right:0;background:#fff3cd;border-bottom:2px solid #d97706;padding:12px;z-index:99999;font:14px monospace;white-space:pre-wrap;';
+    document.body.appendChild(box);
+    const log = (t) => box.textContent += t + '\n';
+
+    const { data: { user } } = await supabaseClient.auth.getUser();
+    log('Сессия: ' + (user ? user.email : 'НЕТ — вы не залогинены'));
+
+    if (!user) {
+        log('→ Откройте index.html, войдите, затем вернитесь в admin.html.');
+        return;
+    }
+
+    const { data: profile, error } = await supabaseClient
+        .from('profiles')
+        .select('email, is_admin')
+        .eq('id', user.id)
+        .single();
+
+    log('Профиль: ' + JSON.stringify(profile));
+    log('Ошибка запроса: ' + (error ? error.message : 'нет'));
+
+    if (profile && profile.is_admin) {
+        box.remove();
+        currentUser = user;
+        document.getElementById('adminEmail').textContent = user.email;
+        loadClients();
+        loadAllCourierOrders();
+    } else {
+        log('→ is_admin = false: вы вошли не под админским аккаунтом.');
+    }
+}
+
+
+        document.getElementById('logoutBtn').addEventListener('click', async () => {
+            await supabaseClient.auth.signOut();
+            window.location.href = 'index.html';
+        });
+
+        document.getElementById('refreshOrders').addEventListener('click', loadAllCourierOrders);
+
+        // 1. Список клиентов (своих админов не показываем)
+        async function loadClients() {
+            const { data: profiles, error } = await supabaseClient.from('profiles').select('*');
+            if (error) return console.error(error);
+
+            const list = document.getElementById('clientsList');
+            list.innerHTML = '';
+
+            profiles.forEach(profile => {
+                if (profile.is_admin) return; // админов в списке клиентов не показываем
+
+                const li = document.createElement('li');
+                li.className = 'list-group-item list-group-item-action';
+                li.style.cursor = 'pointer';
+                li.textContent = profile.email;
+                li.onclick = () => {
+                    document.querySelectorAll('#clientsList li').forEach(el => el.classList.remove('active'));
+                    li.classList.add('active');
+                    openChat(profile.id, profile.email);
+                };
+                list.appendChild(li);
+            });
+        }
+
+        // 2. Все заявки курьера
+        async function loadAllCourierOrders() {
+            const { data: orders, error } = await supabaseClient
+                .from('messages')
+                .select('*')
+                .eq('subject', 'courier')
+                .order('created_at', { ascending: false });
+
+            if (error) return console.error(error);
+            const list = document.getElementById('courierOrdersList');
+            list.innerHTML = '';
+
+            if (orders.length === 0) {
+                list.innerHTML = '<li class="list-group-item text-muted">Заявок нет.</li>';
+                return;
+            }
+
+            orders.forEach(order => {
+                const li = document.createElement('li');
+                li.className = 'list-group-item';
+                const date = new Date(order.created_at).toLocaleString('ru-RU');
+                li.innerHTML = `
+                    <small class="text-muted">${date}</small><br>
+                    ${order.body}
+                `;
+                list.appendChild(li);
+            });
+        }
+
+        // 3. Чат
+        async function openChat(clientId, clientEmail) {
+            activeClientId = clientId;
+            document.getElementById('chatTitle').textContent = 'Чат с ' + clientEmail;
+            document.getElementById('chatInput').disabled = false;
+            document.getElementById('sendBtn').disabled = false;
+            await loadMessages();
+        }
+
+        async function loadMessages() {
+            if (!activeClientId) return;
+            const { data: messages, error } = await supabaseClient
+                .from('messages')
+                .select('*')
+                .eq('subject', 'message')
+                .or(`and(user_id.eq.${currentUser.id},to_user_id.eq.${activeClientId}),and(user_id.eq.${activeClientId},to_user_id.eq.${currentUser.id})`)
+                .order('created_at', { ascending: true });
+
+            if (error) return console.error(error);
+            const box = document.getElementById('chatBox');
+            box.innerHTML = '';
+            messages.forEach(msg => {
+                const isMine = msg.user_id === currentUser.id;
+                const div = document.createElement('div');
+                div.className = `d-flex mb-2 ${isMine ? 'justify-content-end' : 'justify-content-start'}`;
+                div.innerHTML = `<div class="p-2 rounded ${isMine ? 'bg-success text-white' : 'bg-light border'}" style="max-width: 75%;">${msg.body}</div>`;
+                box.appendChild(div);
+            });
+            box.scrollTop = box.scrollHeight;
+        }
+
+        document.getElementById('sendBtn').addEventListener('click', async () => {
+            const text = document.getElementById('chatInput').value.trim();
+            if (!text || !activeClientId) return;
+            const { error } = await supabaseClient
+                .from('messages')
+                .insert([{ body: text, user_id: currentUser.id, to_user_id: activeClientId, subject: 'message' }]);
+            if (error) alert('Ошибка: ' + error.message);
+            else {
+                document.getElementById('chatInput').value = '';
+                loadMessages();
+            }
+        });
+
+        checkAdmin();
+    </script>
+</body>
+</html>
